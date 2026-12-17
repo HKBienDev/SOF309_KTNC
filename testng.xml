@@ -3,15 +3,12 @@
 <suite name="ClinicScheduleMiniSuite" verbose="1">
     <test name="ServletTests">
         <!--
-            Nếu muốn lọc group trực tiếp trong XML, bỏ comment khối <groups> bên dưới:
-            <groups>
-                <run>
-                    <include name="smoke"/>
-                </run>
-            </groups>
+            Để chạy riêng group smoke từ CLI:
+            mvn test -Ptestng -Dgroups=smoke
         -->
         <packages>
-            <package name="com.demo.testng"/>
+            <package name="com.demo.success.testng"/>
+            <package name="com.demo.fail.testng"/>
         </packages>
     </test>
 </suite>

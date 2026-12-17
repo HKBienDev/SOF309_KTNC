@@ -1,0 +1,74 @@
+name: SOF309 Automated Testing CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      test_group:
+        description: 'TestNG group to run (e.g. smoke)'
+        required: false
+        default: 'smoke'
+
+jobs:
+  automated-tests:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Run TestNG Smoke Group (Gate)
+        run: mvn test -Ptestng -Dgroups=smoke
+
+      - name: Run JUnit 5 Unit Tests (continue-on-error to capture seeded Bug #1 report)
+        continue-on-error: true
+        run: |
+          mvn test -Pjunit
+          mkdir -p docs/reports/junit
+          cp -r target/surefire-reports/* docs/reports/junit/ || true
+
+      - name: Run Full TestNG Servlet Tests (continue-on-error to capture seeded Bug #2 report)
+        continue-on-error: true
+        run: |
+          mvn test -Ptestng
+          mkdir -p docs/reports/testng
+          cp -r target/surefire-reports/* docs/reports/testng/ || true
+
+      - name: Start Embedded Tomcat AppServer in background
+        run: |
+          mvn compile exec:java > appserver.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -s http://localhost:8080/login > /dev/null; then
+              echo "AppServer is ready!"
+              break
+            fi
+            sleep 1
+          done
+
+      - name: Run Selenium E2E Tests (Headless Chrome)
+        continue-on-error: true
+        run: |
+          mvn test -Pselenium -Dheadless=true
+          mkdir -p docs/reports/selenium
+          cp -r target/surefire-reports/* docs/reports/selenium/ || true
+
+      - name: Upload Test Reports & Screenshots Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sof309-test-reports
+          path: |
+            target/surefire-reports/
+            docs/reports/
+            docs/screenshots/
+          retention-days: 14
